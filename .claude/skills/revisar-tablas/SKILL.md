@@ -36,7 +36,9 @@ El resultado trae además dos listas sobre el formato de los archivos:
 - `conversiones`: tablas que llegaron en otro formato y el script pasó a `.xlsx` (el original queda en `originales/`).
 - `avisos`: tablas que no están en `.xlsx` y no se pudieron convertir, normalmente porque el computador no tiene Excel ni LibreOffice.
 
-**Si las dos fuentes están en `omitido` y las dos listas están vacías, termina aquí**: no escribas en el wiki ni envíes correo.
+Trae también `comprimido`, el `.zip` con todas las tablas vigentes que queda en `comprimido/`: `generado` dice si se hizo uno nuevo en esta ejecución, `archivo` es su nombre y `avisos` cuenta si algo falló. Un aviso aquí no afecta las tablas.
+
+**Si las dos fuentes están en `omitido`, las dos listas están vacías y `comprimido` no trae avisos, termina aquí**: no escribas en el wiki ni envíes correo.
 
 Si hay conversiones o avisos, cuéntalos en el log, en la página de la tabla (el nombre del archivo vigente cambia a `.xlsx`) y en el correo. Un aviso de formato no es una falla de la página: la tabla está al día, solo que en su formato original.
 
@@ -68,7 +70,7 @@ Asunto, según el caso:
 - `Tablas de referencia: hay versiones nuevas (AAAA-MM-DD)`
 - `Tablas de referencia: una página no funciona (AAAA-MM-DD)`
 
-Cuerpo: corto y en lenguaje sencillo. Para cada fuente revisada, di qué pasó. Si hay tablas nuevas, lista el nombre de la tabla, el archivo nuevo y la versión que reemplaza. Si hubo un error, di qué página falló, que se conservó la última versión buena y que se volverá a intentar en la próxima revisión. Cierra indicando que las tablas vigentes están en la carpeta `tablas` y las anteriores en `historico`.
+Cuerpo: corto y en lenguaje sencillo. Para cada fuente revisada, di qué pasó. Si hay tablas nuevas, lista el nombre de la tabla, el archivo nuevo y la versión que reemplaza. Si hubo un error, di qué página falló, que se conservó la última versión buena y que se volverá a intentar en la próxima revisión. Cierra indicando que las tablas vigentes están en la carpeta `tablas` y las anteriores en `historico`. Si se generó un comprimido nuevo, di su nombre y que está en la carpeta `comprimido`; si hubo un aviso, cuéntalo.
 
 ## 6. Cerrar
 

@@ -26,7 +26,8 @@ Se puede usar de dos maneras:
 1. Abre las dos páginas y busca si hay una versión más reciente que la que tienes.
 2. Si la hay, la descarga, mueve la anterior a `historico/` y deja la nueva en `tablas/`.
 3. Comprueba que todas las tablas estén en `.xlsx`. Si alguna llega en otro formato (CUPS viene en `.xlsb`), la convierte y guarda el original en `originales/`.
-4. Si una página no funciona o cambió, no toca nada: conserva la última versión buena y lo avisa.
+4. Si descargó algo nuevo, reúne todas las tablas vigentes en un solo archivo `.zip` dentro de `comprimido/`, listo para compartir. Solo se conserva el más reciente.
+5. Si una página no funciona o cambió, no toca nada: conserva la última versión buena y lo avisa.
 
 ## Requisitos
 
@@ -159,6 +160,7 @@ Si usas otro agente, `CLAUDE.md` y `.claude/skills/revisar-tablas/SKILL.md` son 
 │   Se crean al usarlo y no se suben al repositorio:
 ├── tablas/                     Versión vigente de cada tabla (.xlsx)
 ├── originales/                 Archivos tal cual se descargaron, si hubo que convertirlos
+├── comprimido/                 Un .zip con todas las tablas vigentes
 └── historico/                  Versiones anteriores
 ```
 
@@ -168,6 +170,7 @@ Si usas otro agente, `CLAUDE.md` y `.claude/skills/revisar-tablas/SKILL.md` son 
 |---|---|
 | «La ejecución de scripts está deshabilitada» | Usa el comando completo, con `-ExecutionPolicy Bypass` |
 | «AVISO de formato: … no se pudo convertir» | El computador no tiene Excel ni LibreOffice. La tabla está al día, pero en su formato original |
+| «AVISO del comprimido: No se pudo generar…» | Las tablas están bien; solo falló el `.zip`. Se vuelve a intentar en la próxima ejecución |
 | «La página … no funciona» | La página oficial está caída. No se tocó nada; se reintenta en la próxima revisión |
 | «No se encontró en la página el enlace…» | La página oficial cambió de estructura y hay que ajustar el script. Con el agente, pídele que lo revise |
 | Borraste `estado/estado.json` | Recupéralo del repositorio; sin él, el script no sabe qué versión tiene |

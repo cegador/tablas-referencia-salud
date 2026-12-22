@@ -26,13 +26,14 @@ Las direcciones exactas y cómo está armada cada página están en `wiki/fuente
 |---|---|---|
 | `tablas/` | La versión vigente de cada tabla, siempre en `.xlsx` | Solo el script |
 | `originales/` | El archivo tal cual se descargó, solo de las tablas que hubo que convertir a `.xlsx` | Solo el script |
+| `comprimido/` | Un solo `.zip` con todas las tablas vigentes (`tablas_referencia_AAAA-MM-DD.zip`); se rehace cuando se descarga algo nuevo y solo se guarda el último | Solo el script |
 | `historico/` | Versiones anteriores, por fuente y versión | Solo el script |
 | `estado/` | `estado.json` (qué versión tenemos) y `ultimo_resultado.json` (qué pasó en la última revisión) | Solo el script |
 | `scripts/` | `revisar_tablas.ps1` | El agente, cuando LCR lo pida |
 | `wiki/` | `index.md`, `log.md`, una página por tabla y por fuente | El agente |
 | `config/correos.txt` | A quién se le envía el aviso | LCR |
 
-`tablas/`, `originales/` e `historico/` no se suben a GitHub. En una copia recién descargada no existen: el script nota que faltan las tablas y las descarga todas en la primera ejecución.
+`tablas/`, `originales/`, `comprimido/` e `historico/` no se suben a GitHub. En una copia recién descargada no existen: el script nota que faltan las tablas y las descarga todas en la primera ejecución.
 
 ## Reglas
 

@@ -2,6 +2,7 @@
 /tablas/
 /originales/
 /historico/
+/comprimido/
 
 # Resultados de cada ejecucion
 estado/ultimo_resultado.json

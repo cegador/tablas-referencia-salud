@@ -1,6 +1,7 @@
 # Revisa las paginas de INVIMA y Minsalud y descarga las tablas nuevas.
 # Uso:  powershell -ExecutionPolicy Bypass -File scripts\revisar_tablas.ps1 [-Forzar]
 #   -Forzar  revisa las dos fuentes aunque el calendario diga que hoy no toca.
+# Cuando descarga tablas nuevas, deja ademas un .zip con todas las vigentes en la carpeta comprimido.
 # Deja el resumen en estado\ultimo_resultado.json. No envia correos ni toca el wiki.
 # (Archivo solo con caracteres ASCII a proposito: Windows PowerShell 5.1 lo exige sin BOM.)
 param([switch]$Forzar)
@@ -8,12 +9,14 @@ param([switch]$Forzar)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $Raiz          = Split-Path -Parent $PSScriptRoot
 $DirTablas     = Join-Path $Raiz 'tablas'
 $DirHist       = Join-Path $Raiz 'historico'
 $DirOriginales = Join-Path $Raiz 'originales'   # archivos tal cual se descargaron, cuando hubo que convertirlos a .xlsx
+$DirComprimido = Join-Path $Raiz 'comprimido'   # un solo .zip con todas las tablas vigentes
 $DirEstado     = Join-Path $Raiz 'estado'
 $DirTmp        = Join-Path $DirEstado 'tmp'
 $RutaEstado    = Join-Path $DirEstado 'estado.json'
@@ -153,6 +156,83 @@ function Asegurar-Xlsx($estado) {
             $res.avisos += "La tabla $($a.archivo) no esta en .xlsx y no se pudo convertir: $($_.Exception.Message)"
         }
     }
+    return $res
+}
+
+function Comprimido-AlDia([string]$Ruta, $Archivos) {
+    # Dice si el .zip contiene exactamente las tablas vigentes (mismo nombre y mismo tamano)
+    $zip = $null
+    try {
+        $zip = [IO.Compression.ZipFile]::OpenRead($Ruta)
+        if ($zip.Entries.Count -ne $Archivos.Count) { return $false }
+        foreach ($f in $Archivos) {
+            $entrada = $zip.GetEntry($f.Name)
+            if (-not $entrada -or $entrada.Length -ne $f.Length) { return $false }
+        }
+        return $true
+    }
+    catch { return $false }     # un .zip danado se vuelve a generar
+    finally { if ($zip) { $zip.Dispose() } }
+}
+
+function Generar-Comprimido($estado, [bool]$HuboCambios, [datetime]$Hoy) {
+    # Reune las tablas vigentes en un solo .zip. Se genera cuando hubo cambios, o si falta o quedo desactualizado.
+    $res = [ordered]@{ generado = $false; archivo = $null; tablas = 0; avisos = @() }
+    $zip = $null
+    try {
+        $archivos = @(); $ausentes = @()
+        $entradas = @()
+        foreach ($k in $TiposInvima.Keys)    { $entradas += $estado.invima.archivos.$k }
+        foreach ($k in $TablasMinsalud.Keys) { $entradas += $estado.minsalud.archivos.$k }
+        foreach ($a in $entradas) {
+            $ruta = Join-Path $DirTablas $a.archivo
+            if (Test-Path -LiteralPath $ruta) { $archivos += Get-Item -LiteralPath $ruta } else { $ausentes += $a.archivo }
+        }
+        if ($archivos.Count -eq 0) { return $res }
+
+        $previos = @()
+        if (Test-Path $DirComprimido) {
+            $previos = @(Get-ChildItem -Path $DirComprimido -File -Filter 'tablas_referencia_*.zip' | Sort-Object Name)
+        }
+        if (-not $HuboCambios -and $previos.Count -gt 0 -and (Comprimido-AlDia $previos[-1].FullName $archivos)) {
+            $res.archivo = $previos[-1].Name
+            $res.tablas = $archivos.Count
+            return $res
+        }
+
+        Decir "Generando el archivo comprimido con $($archivos.Count) tablas ..."
+        $nombre = 'tablas_referencia_{0}.zip' -f $Hoy.ToString('yyyy-MM-dd')
+        # Se arma aparte y solo al final reemplaza al anterior: si algo falla, el anterior queda intacto
+        New-Item -ItemType Directory -Force -Path $DirTmp, $DirComprimido | Out-Null
+        $tmp = Join-Path $DirTmp $nombre
+        if (Test-Path $tmp) { Remove-Item $tmp -Force }
+        $zip = [IO.Compression.ZipFile]::Open($tmp, [IO.Compression.ZipArchiveMode]::Create)
+        foreach ($f in $archivos) {
+            $entrada = $zip.CreateEntry($f.Name)
+            $entrada.LastWriteTime = $f.LastWriteTime
+            # ReadWrite permite leer la tabla aunque alguien la tenga abierta en Excel
+            $lectura = [IO.File]::Open($f.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+            try {
+                $escritura = $entrada.Open()
+                try { $lectura.CopyTo($escritura) } finally { $escritura.Dispose() }
+            }
+            finally { $lectura.Dispose() }
+        }
+        $zip.Dispose(); $zip = $null
+        Move-Item -Force -Path $tmp -Destination (Join-Path $DirComprimido $nombre)
+        $res.generado = $true
+        $res.archivo = $nombre
+        $res.tablas = $archivos.Count
+
+        # Solo se conserva el comprimido mas reciente; las tablas anteriores ya estan en "historico"
+        $previos | Where-Object { $_.Name -ne $nombre } | Remove-Item -Force
+        if ($ausentes.Count -gt 0) { $res.avisos += "El comprimido no incluye estas tablas porque no estan en la carpeta tablas: $($ausentes -join ', ')" }
+    }
+    catch {
+        if ($res.generado) { $res.avisos += "El comprimido se genero, pero no se pudo borrar el anterior: $($_.Exception.Message)" }
+        else { $res.avisos += "No se pudo generar el archivo comprimido: $($_.Exception.Message)" }
+    }
+    finally { if ($zip) { $zip.Dispose() } }
     return $res
 }
 
@@ -385,6 +465,8 @@ New-Item -ItemType Directory -Force -Path $DirTablas | Out-Null
 $resInvima   = Revisar-Invima $estado $hoy
 $resMinsalud = Revisar-Minsalud $estado $hoy
 $formato     = Asegurar-Xlsx $estado
+$huboCambios = ($resInvima.novedades.Count + $resMinsalud.novedades.Count + $formato.conversiones.Count) -gt 0
+$comprimido  = Generar-Comprimido $estado $huboCambios $hoy
 
 if (Test-Path $DirTmp) { Remove-Item $DirTmp -Recurse -Force -ErrorAction SilentlyContinue }
 
@@ -395,6 +477,7 @@ $resultado = [ordered]@{
     fuentes  = @($resInvima, $resMinsalud)
     conversiones = @($formato.conversiones)
     avisos       = @($formato.avisos)
+    comprimido   = $comprimido
 }
 $resultado | ConvertTo-Json -Depth 8 | Set-Content -Path $RutaResultado -Encoding UTF8
 
@@ -407,11 +490,14 @@ foreach ($f in $resultado.fuentes) {
 }
 foreach ($c in $resultado.conversiones) { $lineas += ("Formato: {0} se convirtio a {1}" -f $c.original, $c.convertido) }
 foreach ($a in $resultado.avisos)       { $lineas += ("AVISO de formato: {0}" -f $a) }
+if ($comprimido.generado) { $lineas += ("Comprimido: {0} ({1} tablas)" -f $comprimido.archivo, $comprimido.tablas) }
+foreach ($a in $comprimido.avisos)      { $lineas += ("AVISO del comprimido: {0}" -f $a) }
 Write-Host ''
 Write-Host '--- Resumen ---'
 $lineas | Write-Output
 $soloOmitidos = (@($resultado.fuentes | Where-Object { $_.estado -ne 'omitido' }).Count -eq 0) -and
-                ($resultado.conversiones.Count -eq 0) -and ($resultado.avisos.Count -eq 0)
+                ($resultado.conversiones.Count -eq 0) -and ($resultado.avisos.Count -eq 0) -and
+                (-not $comprimido.generado) -and ($comprimido.avisos.Count -eq 0)
 if (-not $soloOmitidos) {
     (@("[{0}]" -f $resultado.fecha) + $lineas) | Add-Content -Path (Join-Path $DirEstado 'historial.log') -Encoding UTF8
 }
